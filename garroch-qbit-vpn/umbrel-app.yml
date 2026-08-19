@@ -1,0 +1,41 @@
+manifestVersion: 1.1
+id: garroch-qbit-vpn
+category: media
+name: qBittorrent (VPN)
+version: "5.1.2"
+tagline: qBittorrent routed through ProtonVPN with port forwarding
+description: >-
+  qBittorrent running inside a gluetun VPN tunnel. All torrent traffic egresses
+  through ProtonVPN, and gluetun's killswitch blocks traffic entirely if the
+  tunnel drops — so nothing ever leaves on the home connection.
+
+
+  Proton's NAT-PMP forwarded port is requested automatically and pushed into
+  qBittorrent's listening port, which keeps the client connectable for seeding
+  rather than download-only.
+
+
+  🛠️ SETUP INSTRUCTIONS
+
+
+  Before starting the app, place your Proton WireGuard private key in a file at
+  app-data/garroch-qbit-vpn/data/gluetun/wg_private_key on the Umbrel. The key
+  is never stored in the app store repository.
+
+
+  In qBittorrent, enable Options → Web UI → "Bypass authentication for clients
+  on localhost", or the forwarded port cannot be applied automatically.
+developer: Self-hosted
+website: https://www.qbittorrent.org/
+repo: https://github.com/qbittorrent/qBittorrent
+support: https://github.com/qbittorrent/qBittorrent/issues
+port: 8477
+gallery: []
+path: ""
+defaultUsername: "admin"
+defaultPassword: ""
+torOnly: false
+permissions:
+  - STORAGE_DOWNLOADS
+submitter: garroch
+submission: ""

@@ -1,0 +1,53 @@
+version: "3.7"
+
+services:
+  # The web UI lives in gluetun's network namespace, so app_proxy must point at
+  # the gluetun container rather than the qBittorrent one.
+  app_proxy:
+    environment:
+      APP_HOST: garroch-qbit-vpn_gluetun_1
+      APP_PORT: 8080
+
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ${APP_DATA_DIR}/data/gluetun:/gluetun
+    environment:
+      - VPN_SERVICE_PROVIDER=custom
+      - VPN_TYPE=wireguard
+      # Pinned to the Proton server the WireGuard config was generated for.
+      - VPN_ENDPOINT_IP=146.70.72.162
+      - VPN_ENDPOINT_PORT=51820
+      - WIREGUARD_PUBLIC_KEY=LMkFEUVVqWl1di39x+CloLdXXH/X9P/vKXeVXohvqlc=
+      # Read from file so the key never enters this repository.
+      - WIREGUARD_PRIVATE_KEY_SECRETFILE=/gluetun/wg_private_key
+      - WIREGUARD_ADDRESSES=10.2.0.2/32
+      - WIREGUARD_MTU=1420
+      - VPN_PORT_FORWARDING=on
+      - VPN_PORT_FORWARDING_PROVIDER=protonvpn
+      # Retries because qBittorrent starts after gluetun reports healthy.
+      - VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh -c 'for i in $$(seq 1 12); do wget -qO- --post-data="json={\"listen_port\":{{PORTS}}}" http://127.0.0.1:8080/api/v2/app/setPreferences && exit 0; sleep 5; done; exit 1'
+      # Killswitch exceptions: umbrelOS app network, LAN, tailnet, docker bridges.
+      - FIREWALL_OUTBOUND_SUBNETS=10.21.0.0/16,192.168.50.0/24,100.64.0.0/10,172.16.0.0/12
+      - TZ=America/New_York
+    restart: on-failure
+
+  server:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    # No network of its own — everything routes through the tunnel or nowhere.
+    network_mode: "service:gluetun"
+    depends_on:
+      - gluetun
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/New_York
+      - WEBUI_PORT=8080
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
+      - ${UMBREL_ROOT}/data/storage/downloads:/downloads
+    restart: on-failure
