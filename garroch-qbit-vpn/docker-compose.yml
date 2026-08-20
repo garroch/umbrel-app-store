@@ -20,8 +20,8 @@ services:
       - VPN_SERVICE_PROVIDER=custom
       - VPN_TYPE=wireguard
       # Pinned to the Proton server the WireGuard config was generated for.
-      - VPN_ENDPOINT_IP=146.70.72.162
-      - VPN_ENDPOINT_PORT=51820
+      - WIREGUARD_ENDPOINT_IP=146.70.72.162
+      - WIREGUARD_ENDPOINT_PORT=51820
       - WIREGUARD_PUBLIC_KEY=LMkFEUVVqWl1di39x+CloLdXXH/X9P/vKXeVXohvqlc=
       # Read from file so the key never enters this repository.
       - WIREGUARD_PRIVATE_KEY_SECRETFILE=/gluetun/wg_private_key
@@ -36,6 +36,29 @@ services:
       - TZ=America/New_York
     restart: on-failure
 
+  # Seeds qBittorrent's config on a FRESH install only. Without these three
+  # settings the web UI returns "Unauthorized" (app_proxy forwards on 8477 while
+  # the container listens on 8080, so the Host header never matches) and the
+  # forwarded-port callback 403s. Existing configs are left untouched.
+  init:
+    image: alpine:3
+    user: "1000:1000"
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
+    command:
+      - sh
+      - -c
+      - |
+        CONF=/config/qBittorrent/qBittorrent.conf
+        if [ ! -f "$$CONF" ]; then
+          mkdir -p /config/qBittorrent
+          printf '[Preferences]\nWebUI\\HostHeaderValidation=false\nWebUI\\ServerDomains=*\nWebUI\\LocalHostAuth=false\n' > "$$CONF"
+          echo "seeded fresh qBittorrent config"
+        else
+          echo "existing config left untouched"
+        fi
+    restart: "no"
+
   server:
     # Same image + digest umbrelOS ships in its official qBittorrent app, so this
     # is the build Sonarr/Radarr are known to work against. Never use :latest —
@@ -44,7 +67,10 @@ services:
     # No network of its own — everything routes through the tunnel or nowhere.
     network_mode: "service:gluetun"
     depends_on:
-      - gluetun
+      gluetun:
+        condition: service_started
+      init:
+        condition: service_completed_successfully
     environment:
       - PUID=1000
       - PGID=1000
