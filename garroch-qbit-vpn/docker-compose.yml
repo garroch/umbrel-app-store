@@ -60,10 +60,13 @@ services:
     restart: "no"
 
   server:
-    # Same image + digest umbrelOS ships in its official qBittorrent app, so this
-    # is the build Sonarr/Radarr are known to work against. Never use :latest —
-    # qBittorrent's WebUI API changes between releases and breaks the *arr apps.
-    image: ghcr.io/hotio/qbittorrent:release-5.2.3@sha256:251f7c1561294a9efb5aaafff50adf82952a2975f35dbb2bb519790d5068bcfb
+    # LinuxServer image. Do NOT switch to hotio: it nests config under
+    # /config/config/ instead of /config/qBittorrent/, which orphans the existing
+    # config (password, WebUI settings) and qBittorrent silently starts fresh.
+    # Pinned to the qBittorrent version but not a digest, so base-image security
+    # rebuilds still arrive. Never :latest — the WebUI API changes between
+    # qBittorrent releases and breaks the *arr integrations.
+    image: lscr.io/linuxserver/qbittorrent:5.2.3
     # No network of its own — everything routes through the tunnel or nowhere.
     network_mode: "service:gluetun"
     depends_on:
@@ -75,7 +78,7 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=America/New_York
-      - UMASK=002
+      - WEBUI_PORT=8080
     volumes:
       - ${APP_DATA_DIR}/data/config:/config
       - ${UMBREL_ROOT}/data/storage/downloads:/downloads
