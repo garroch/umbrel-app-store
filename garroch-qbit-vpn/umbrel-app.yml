@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: garroch-qbit-vpn
 category: media
 name: qBittorrent (VPN)
-version: "5.2.3.1"
+version: "5.2.3.2"
 tagline: qBittorrent routed through ProtonVPN with port forwarding
 description: >-
   qBittorrent running inside a gluetun VPN tunnel. All torrent traffic egresses

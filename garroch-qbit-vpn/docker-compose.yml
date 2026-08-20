@@ -17,18 +17,28 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data/gluetun:/gluetun
     environment:
-      - VPN_SERVICE_PROVIDER=custom
+      # Native Proton provider: gluetun picks the server and can fail over to
+      # another when its healthcheck trips. Requires the server list to be fresh.
+      #
+      # ROLLBACK if this fails to handshake — pin to the config's own server:
+      #   - VPN_SERVICE_PROVIDER=custom
+      #   - WIREGUARD_ENDPOINT_IP=146.70.72.162
+      #   - WIREGUARD_ENDPOINT_PORT=51820
+      #   - WIREGUARD_PUBLIC_KEY=LMkFEUVVqWl1di39x+CloLdXXH/X9P/vKXeVXohvqlc=
+      #   (and drop SERVER_COUNTRIES / PORT_FORWARD_ONLY / UPDATER_PERIOD)
+      - VPN_SERVICE_PROVIDER=protonvpn
       - VPN_TYPE=wireguard
-      # Pinned to the Proton server the WireGuard config was generated for.
-      - WIREGUARD_ENDPOINT_IP=146.70.72.162
-      - WIREGUARD_ENDPOINT_PORT=51820
-      - WIREGUARD_PUBLIC_KEY=LMkFEUVVqWl1di39x+CloLdXXH/X9P/vKXeVXohvqlc=
-      # Read from file so the key never enters this repository.
+      # Read from file so the key never enters this public repository
       - WIREGUARD_PRIVATE_KEY_SECRETFILE=/gluetun/wg_private_key
       - WIREGUARD_ADDRESSES=10.2.0.2/32
+      # wg-quick negotiated 1420 on this box and it worked
       - WIREGUARD_MTU=1420
+      - SERVER_COUNTRIES=United States
+      # Only connect to servers that support port forwarding
+      - PORT_FORWARD_ONLY=on
+      # Keep the bundled server list current; stale entries break handshakes
+      - UPDATER_PERIOD=480h
       - VPN_PORT_FORWARDING=on
-      - VPN_PORT_FORWARDING_PROVIDER=protonvpn
       # Retries because qBittorrent starts after gluetun reports healthy.
       - VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh -c 'for i in $$(seq 1 12); do wget -qO- --post-data="json={\"listen_port\":{{PORTS}}}" http://127.0.0.1:8080/api/v2/app/setPreferences && exit 0; sleep 5; done; exit 1'
       # Killswitch exceptions: umbrelOS app network, LAN, tailnet, docker bridges.
