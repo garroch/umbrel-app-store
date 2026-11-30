@@ -1,0 +1,74 @@
+version: "3.7"
+
+# Keeps Cloudflare Tunnel's connections to Cloudflare's edge off a Tailscale exit
+# node. Two policy rules at priority 5000 sit below Tailscale's rules (5210 and
+# up), so these two ranges use the host's normal default route.
+#
+# No app_proxy: there is no web interface.
+services:
+  bypass:
+    # Tag plus digest: this container has host networking and NET_ADMIN, and the
+    # rule matching below depends on how this busybox prints "ip rule show".
+    image: alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    command:
+      - sh
+      - -c
+      - |
+        RANGES="198.41.192.0/24 198.41.200.0/24"
+        SLEEPER=
+
+        listed() {
+          ip rule show | grep -Eq "^5000:[[:space:]]+from all to $$1 lookup main[[:space:]]*$$"
+        }
+
+        # Delete until delete fails, so duplicates go too.
+        cleanup() {
+          for range in $$RANGES; do
+            while ip rule del to $$range lookup main priority 5000 2>/dev/null; do
+              echo "deleted $$range"
+            done
+          done
+          if [ -n "$$SLEEPER" ]; then kill $$SLEEPER 2>/dev/null; fi
+          exit 0
+        }
+
+        # This shell is PID 1, which ignores any signal it does not trap.
+        trap cleanup TERM INT
+
+        while :; do
+          for range in $$RANGES; do
+            if listed $$range; then continue; fi
+            if ! ip rule add to $$range lookup main priority 5000; then
+              echo "could not add $$range"
+              exit 1
+            fi
+            # Undo an add that cannot be seen, or each restart would add another.
+            if ! listed $$range; then
+              ip rule del to $$range lookup main priority 5000
+              echo "$$range not listed after adding it; removed it again"
+              exit 1
+            fi
+            echo "added $$range"
+          done
+          # Wait on a background sleep so the trap runs as soon as a signal arrives.
+          sleep $${INTERVAL:-30} &
+          SLEEPER=$$!
+          wait $$SLEEPER
+        done
+    healthcheck:
+      test:
+        - CMD
+        - sh
+        - -c
+        - |
+          for range in 198.41.192.0/24 198.41.200.0/24; do
+            ip rule show | grep -Eq "^5000:[[:space:]]+from all to $$range lookup main[[:space:]]*$$" || exit 1
+          done
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: on-failure
