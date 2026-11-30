@@ -9,7 +9,10 @@ services:
       APP_PORT: 8080
 
   gluetun:
-    image: qmcgaw/gluetun:latest
+    # Never :latest, which follows gluetun's development branch. The Proton server
+    # list is the one built into this image (dated 2025-11-18): refreshing it needs
+    # Proton account credentials, so only a newer image brings newer servers.
+    image: qmcgaw/gluetun:v3.41.3
     cap_add:
       - NET_ADMIN
     devices:
@@ -41,8 +44,10 @@ services:
       - VPN_PORT_FORWARDING=on
       # Retries because qBittorrent starts after gluetun reports healthy.
       - VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh -c 'for i in $$(seq 1 12); do wget -qO- --post-data="json={\"listen_port\":{{PORTS}}}" http://127.0.0.1:8080/api/v2/app/setPreferences && exit 0; sleep 5; done; exit 1'
-      # Killswitch exceptions: umbrelOS app network, LAN, tailnet, docker bridges.
-      - FIREWALL_OUTBOUND_SUBNETS=10.21.0.0/16,192.168.50.0/24,100.64.0.0/10,172.16.0.0/12
+      # Killswitch exceptions: umbrelOS app network, tailnet range, docker bridges.
+      # This list covers only connections these containers start. The app needs
+      # none to the home LAN, and this repository is public, so leave the LAN out.
+      - FIREWALL_OUTBOUND_SUBNETS=10.21.0.0/16,100.64.0.0/10,172.16.0.0/12
       - TZ=America/New_York
     restart: on-failure
 
