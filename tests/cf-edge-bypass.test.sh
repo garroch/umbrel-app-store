@@ -83,6 +83,12 @@ check "unseen rule: nothing piles up" "$(total)" 0
 reset; ADD_FAILS=1; export ADD_FAILS; start 1; finish; unset ADD_FAILS
 check "failed add: exits non-zero"    "$(failed_cleanly)" yes
 
+# Rules exist but the match misses them: the kernel refuses the add ("File exists").
+reset; printf '5000 %s\n5000 %s\n' $A $B > "$STATE"
+BLIND=1; ADD_FAILS=1; export BLIND ADD_FAILS; start 1; finish; unset BLIND ADD_FAILS
+check "refused add: points at the listing" "$(grep -c "check 'ip rule show'" "$T/log")" 1
+check "refused add: old rules left alone"  "$(total)" 2
+
 health() { reset; printf "$1" > "$STATE"; sh "$T/health.sh" >/dev/null 2>&1 && echo healthy || echo unhealthy; }
 check "health: both"           "$(health "5000 $A\n5000 $B\n")" healthy
 check "health: first only"     "$(health "5000 $A\n")" unhealthy

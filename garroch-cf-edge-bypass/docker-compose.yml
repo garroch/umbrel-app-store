@@ -42,7 +42,7 @@ services:
           for range in $$RANGES; do
             if listed $$range; then continue; fi
             if ! ip rule add to $$range lookup main priority 5000; then
-              echo "could not add $$range"
+              echo "could not add $$range; if the rule already exists, the match missed it: check 'ip rule show'"
               exit 1
             fi
             # Undo an add that cannot be seen, or each restart would add another.
