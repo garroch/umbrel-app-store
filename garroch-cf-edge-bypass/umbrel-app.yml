@@ -1,0 +1,24 @@
+manifestVersion: 1.1
+id: garroch-cf-edge-bypass
+category: networking
+name: Cloudflare Edge Bypass
+version: "1.0.0"
+tagline: Keeps Cloudflare Tunnel traffic off the Tailscale exit node
+description: >-
+  Adds two routing rules so Cloudflare Tunnel connects to Cloudflare's edge
+  directly while a Tailscale exit node is on. The rules are re-checked every
+  30 seconds and removed when the app stops.
+
+
+  This app has no web interface. Opening it from the dashboard shows nothing.
+developer: Self-hosted
+website: https://github.com/garroch/umbrel-app-store
+repo: https://github.com/garroch/umbrel-app-store
+support: https://github.com/garroch/umbrel-app-store/issues
+port: 8478
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: garroch
+submission: ""
